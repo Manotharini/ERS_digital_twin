@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ERS Digital Twin - Smart Power Allocation</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            padding: 20px;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+
+        .controls-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-group label {
+            font-weight: 600;
+            color: #555;
+            font-size: 0.9em;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: #e0e0e0;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+        }
+
+        .slider-value {
+            min-width: 50px;
+            text-align: right;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #667eea;
+            color: white;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.active {
+            background: #764ba2;
+        }
+
+        button.danger {
+            background: #e74c3c;
+        }
+
+        button.success {
+            background: #27ae60;
+        }
+
+        button.warning {
+            background: #f39c12;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-card h3 {
+            font-size: 0.9em;
+            opacity: 0.9;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .stat-card .value {
+            font-size: 2em;
+            font-weight: 700;
+        }
+
+        .grid-utilization {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 2px solid rgba(255,255,255,0.2);
+        }
+
+        .util-bar-container {
+            width: 100%;
+            height: 30px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 15px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .util-bar {
+            height: 100%;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+
+        .util-bar.green { background: #27ae60; }
+        .util-bar.yellow { background: #f39c12; }
+        .util-bar.red { background: #e74c3c; }
+
+        .vehicles-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .vehicles-table thead {
+            position: sticky;
+            top: 0;
+            background: white;
+            z-index: 10;
+        }
+
+        .vehicles-table th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #555;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .vehicles-table td {
+            padding: 15px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .vehicles-table tbody tr:hover {
+            background: #f8f9fa;
+        }
+
+        .type-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: 600;
+            color: white;
+        }
+
+        .type-badge[class*=" 2w"],
+        .type-badge[class^="2w"] { background: #e74c3c; }
+        .type-badge[class*=" 3w"],
+        .type-badge[class^="3w"] { background: #f39c12; }
+        .type-badge[class*=" 4w"],
+        .type-badge[class^="4w"] { background: #3498db; }
+
+        .battery-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .battery-bar {
+            flex: 1;
+            height: 24px;
+            background: #e0e0e0;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .battery-fill {
+            height: 100%;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 0.75em;
+            font-weight: 600;
+        }
+
+        .battery-fill.critical { background: #e74c3c; }
+        .battery-fill.medium { background: #f39c12; }
+        .battery-fill.healthy { background: #27ae60; }
+
+        .status-icon {
+            font-size: 1.2em;
+        }
+
+        .power-allocated {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 1.8em;
+            }
+
+            .controls-section {
+                grid-template-columns: 1fr;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+            }
+
+            .vehicles-table {
+                font-size: 0.9em;
+            }
+
+            .vehicles-table th,
+            .vehicles-table td {
+                padding: 10px 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>⚡ ERS Digital Twin</h1>
+            <p>Smart Power Allocation System for Electric Road Systems</p>
+        </header>
+
+        <!-- Controls Section -->
+        <div class="card">
+            <h2>🎛️ System Controls</h2>
+            <div class="controls-section">
+                <div class="control-group">
+                    <label>Grid Capacity: <span class="slider-value" id="gridValue">100</span> units</label>
+                    <div class="slider-container">
+                        <input type="range" id="gridCapacity" min="50" max="150" value="100">
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>Simulation Speed</label>
+                    <div class="button-group">
+                        <button id="speed05" onclick="setSpeed(0.5)">0.5x</button>
+                        <button id="speed1" onclick="setSpeed(1)" class="active">1x</button>
+                        <button id="speed2" onclick="setSpeed(2)">2x</button>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>Actions</label>
+                    <div class="button-group">
+                        <button onclick="addVehicle()" class="success">➕ Add Vehicle</button>
+                        <button onclick="resetSimulation()" class="danger">🔄 Reset</button>
+                        <button id="pauseBtn" onclick="togglePause()">⏸️ Pause</button>
+                        <button onclick="demoMode()" class="warning">🎬 Demo Mode</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats Section -->
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+                <h3>Total Vehicles</h3>
+                <div class="value" id="totalVehicles">5</div>
+            </div>
+            <div class="stat-card">
+                <h3>Critical Vehicles</h3>
+                <div class="value" id="criticalVehicles">1</div>
+            </div>
+            <div class="stat-card">
+                <h3>Average Battery</h3>
+                <div class="value" id="avgBattery">48%</div>
+            </div>
+            <div class="stat-card">
+                <div class="grid-utilization">
+                    <h3>Grid Utilization</h3>
+                    <div class="value" id="gridUtilization">0%</div>
+                    <div class="util-bar-container">
+                        <div class="util-bar green" id="utilBar" style="width: 0%">0%</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Vehicles Table -->
+        <div class="card">
+            <h2>🚗 Vehicle Fleet Status</h2>
+            <table class="vehicles-table">
+                <thead>
+                    <tr>
+                        <th>Vehicle Name</th>
+                        <th>Type</th>
+                        <th>Battery</th>
+                        <th>Status</th>
+                        <th>Power Allocated</th>
+                    </tr>
+                </thead>
+                <tbody id="vehiclesTableBody">
+                    <!-- Populated by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Chart Section -->
+        <div class="card">
+            <h2>📊 Battery Level Trends</h2>
+            <div class="chart-container">
+                <canvas id="batteryChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // GLOBAL STATE & CONFIGURATION
+        // ============================================
+        let vehicles = [];
+        let gridCapacity = 100;
+        let simulationSpeed = 1;
+        let isPaused = false;
+        let chart = null;
+        let timeData = [];
+        let batteryData = {};
+
+        // Initial vehicle configuration - EXACT battery levels
+        const initialVehicles = [
+            { id: 1, name: "Scooter Alpha", type: "2W", battery: 15 },
+            { id: 2, name: "Bike Beta", type: "2W", battery: 85 },
+            { id: 3, name: "Auto Gamma", type: "3W", battery: 45 },
+            { id: 4, name: "Car Delta", type: "4W", battery: 70 },
+            { id: 5, name: "SUV Epsilon", type: "4W", battery: 25 }
+        ];
+
+        // ============================================
+        // VEHICLE MANAGEMENT
+        // ============================================
+        function initializeVehicles() {
+            // Ensure exact initial battery levels for dynamic simulation
+            vehicles = [
+                { id: 1, name: "Scooter Alpha", type: "2W", battery: 18, powerAllocated: 0, status: "CRITICAL" },
+                { id: 2, name: "Bike Beta", type: "2W", battery: 72, powerAllocated: 0, status: "HEALTHY" },
+                { id: 3, name: "Auto Gamma", type: "3W", battery: 35, powerAllocated: 0, status: "MEDIUM" },
+                { id: 4, name: "Car Delta", type: "4W", battery: 58, powerAllocated: 0, status: "HEALTHY" },
+                { id: 5, name: "SUV Epsilon", type: "4W", battery: 88, powerAllocated: 0, status: "HEALTHY" }
+            ];
+            initializeChart();
+            updateDisplay();
+        }
+
+        function addVehicle() {
+            const types = ["2W", "3W", "4W"];
+            const names = ["Scooter", "Bike", "Auto", "Car", "SUV", "Truck", "Van"];
+            const type = types[Math.floor(Math.random() * types.length)];
+            const name = names[Math.floor(Math.random() * names.length)] + " " + 
+                        String.fromCharCode(65 + Math.floor(Math.random() * 26));
+            const battery = Math.floor(Math.random() * 80) + 10; // 10-90%
+            
+            vehicles.push({
+                id: vehicles.length + 1,
+                name: name,
+                type: type,
+                battery: battery,
+                powerAllocated: 0,
+                status: getBatteryStatus(battery)
+            });
+            
+            initializeChart();
+            updateDisplay();
+        }
+
+        function resetSimulation() {
+            vehicles = [];
+            timeData = [];
+            batteryData = {};
+            initializeVehicles();
+        }
+
+        // ============================================
+        // BATTERY STATUS & PRIORITY CALCULATION
+        // ============================================
+        function getBatteryStatus(battery) {
+            if (battery < 20) return "CRITICAL";
+            if (battery < 50) return "MEDIUM";
+            return "HEALTHY";
+        }
+
+        function getPriorityWeight(battery) {
+            if (battery < 20) return 3.0;  // CRITICAL
+            if (battery < 50) return 2.0;  // MEDIUM
+            return 1.0;  // HEALTHY
+        }
+
+        function getBatteryNeed(battery) {
+            return Math.max(0, 100 - battery);
+        }
+
+        // ============================================
+        // SMART POWER ALLOCATION ENGINE
+        // ============================================
+        function allocatePower() {
+            // Calculate priorities and needs with continuous dynamics
+            vehicles.forEach(v => {
+                // Priority weights based on battery level (more granular)
+                if (v.battery < 20) {
+                    v.priority = 5.0;      // CRITICAL - highest priority
+                } else if (v.battery < 40) {
+                    v.priority = 3.0;      // MEDIUM-LOW
+                } else if (v.battery < 60) {
+                    v.priority = 2.0;      // MEDIUM
+                } else if (v.battery < 80) {
+                    v.priority = 1.0;      // HEALTHY
+                } else {
+                    v.priority = 0.3;      // NEARLY FULL - very low priority
+                }
+                
+                // Need calculation
+                v.need = Math.max(0, 100 - v.battery);
+                
+                // Reduce need for nearly full batteries
+                if (v.battery > 85) {
+                    v.need = v.need * 0.2;  // Dramatically reduce charging for nearly full
+                }
+            });
+            
+            // Calculate weighted demand
+            let totalWeightedDemand = 0;
+            vehicles.forEach(v => {
+                totalWeightedDemand += v.priority * v.need;
+            });
+            
+            // Allocate power proportionally
+            if (totalWeightedDemand > 0) {
+                vehicles.forEach(v => {
+                    let rawAllocation = (v.priority * v.need / totalWeightedDemand) * gridCapacity;
+                    
+                    // Apply allocation with minimum guarantee for critical vehicles
+                    if (v.battery < 20) {
+                        v.powerAllocated = Math.max(rawAllocation, 15);  // Minimum 15 units for critical
+                    } else {
+                        v.powerAllocated = rawAllocation;
+                    }
+                    
+                    // Cap maximum allocation
+                    v.powerAllocated = Math.min(v.powerAllocated, 45);
+                });
+                
+                // Scale down if total exceeds grid capacity
+                let totalAllocated = vehicles.reduce((sum, v) => sum + v.powerAllocated, 0);
+                if (totalAllocated > gridCapacity) {
+                    let scaleFactor = gridCapacity / totalAllocated;
+                    vehicles.forEach(v => {
+                        v.powerAllocated *= scaleFactor;
+                    });
+                }
+            } else {
+                // If no demand, allocate nothing
+                vehicles.forEach(v => v.powerAllocated = 0);
+            }
+        }
+
+        // ============================================
+        // BATTERY DYNAMICS SIMULATION
+        // ============================================
+        function updateBatteries() {
+            vehicles.forEach(vehicle => {
+                // FIRST: Apply charging from allocated power
+                if (vehicle.powerAllocated > 0) {
+                    vehicle.battery += vehicle.powerAllocated * 0.15;  // Charging happens
+                }
+                
+                // SECOND: Apply drain
+                let drainRate = 0.5;  // Moderate drain
+                
+                // Critical vehicles drain slower (trying to conserve)
+                if (vehicle.battery < 20) {
+                    drainRate = 0.2;  // Critical vehicles drain slower
+                } 
+                // Healthy vehicles drain faster (driving normally)
+                else if (vehicle.battery > 70) {
+                    drainRate = 0.7;  // Healthy vehicles drain faster
+                }
+                
+                // Add variability
+                drainRate += Math.random() * 0.2;  // Add variability
+                
+                vehicle.battery -= drainRate;
+                
+                // Keep in bounds
+                vehicle.battery = Math.max(5, Math.min(100, vehicle.battery));
+                
+                // Update status
+                vehicle.status = getBatteryStatus(vehicle.battery);
+            });
+        }
+
+        // ============================================
+        // SIMULATION LOOP
+        // ============================================
+        function simulationStep() {
+            if (isPaused) return;
+
+            // Allocate power based on current battery states
+            allocatePower();
+
+            // Update battery levels
+            updateBatteries();
+
+            // Update chart data
+            updateChartData();
+
+            // Update UI
+            updateDisplay();
+        }
+
+        // ============================================
+        // CHART MANAGEMENT
+        // ============================================
+        function initializeChart() {
+            const ctx = document.getElementById('batteryChart').getContext('2d');
+            
+            // Prepare datasets for each vehicle
+            const datasets = vehicles.map((vehicle, index) => {
+                const colors = ['#e74c3c', '#3498db', '#f39c12', '#27ae60', '#9b59b6', '#1abc9c', '#e67e22'];
+                return {
+                    label: vehicle.name,
+                    data: [],
+                    borderColor: colors[index % colors.length],
+                    backgroundColor: colors[index % colors.length] + '20',
+                    borderWidth: 2,
+                    fill: false,
+                    tension: 0.4
+                };
+            });
+
+            // Destroy existing chart if it exists
+            if (chart) {
+                chart.destroy();
+            }
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            min: 0,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Battery Level (%)'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Time (seconds)'
+                            }
+                        }
+                    },
+                    animation: {
+                        duration: 300
+                    }
+                }
+            });
+
+            // Initialize battery data tracking
+            batteryData = {};
+            vehicles.forEach(v => {
+                batteryData[v.id] = [];
+            });
+            timeData = [];
+        }
+
+        function updateChartData() {
+            if (!chart) return;
+
+            // Add current time point
+            const currentTime = timeData.length;
+            timeData.push(currentTime);
+
+            // Add battery data for each vehicle
+            vehicles.forEach((vehicle, index) => {
+                if (chart.data.datasets[index]) {
+                    chart.data.datasets[index].data.push(vehicle.battery);
+                }
+            });
+
+            // Update labels
+            chart.data.labels = timeData;
+
+            // Limit data points to last 60 seconds for performance
+            if (timeData.length > 60) {
+                timeData.shift();
+                chart.data.datasets.forEach(dataset => {
+                    dataset.data.shift();
+                });
+                chart.data.labels = timeData;
+            }
+
+            chart.update('none'); // 'none' mode for smoother updates
+        }
+
+        // ============================================
+        // UI UPDATE FUNCTIONS
+        // ============================================
+        function updateDisplay() {
+            updateTable();
+            updateStats();
+        }
+
+        function updateTable() {
+            const tbody = document.getElementById('vehiclesTableBody');
+            tbody.innerHTML = '';
+
+            vehicles.forEach(vehicle => {
+                const row = document.createElement('tr');
+                
+                // Status icon
+                const statusIcon = vehicle.status === 'CRITICAL' ? '🔴' : 
+                                 vehicle.status === 'MEDIUM' ? '🟡' : '🟢';
+
+                // Battery bar color class
+                const batteryClass = vehicle.status === 'CRITICAL' ? 'critical' : 
+                                    vehicle.status === 'MEDIUM' ? 'medium' : 'healthy';
+
+                row.innerHTML = `
+                    <td><strong>${vehicle.name}</strong></td>
+                    <td><span class="type-badge ${vehicle.type.toLowerCase()}">${vehicle.type}</span></td>
+                    <td>
+                        <div class="battery-container">
+                            <div class="battery-bar">
+                                <div class="battery-fill ${batteryClass}" style="width: ${vehicle.battery}%">
+                                    ${vehicle.battery.toFixed(1)}%
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td><span class="status-icon">${statusIcon}</span> ${vehicle.status}</td>
+                    <td class="power-allocated">${vehicle.powerAllocated.toFixed(2)} units</td>
+                `;
+                
+                tbody.appendChild(row);
+            });
+        }
+
+        function updateStats() {
+            // Total vehicles
+            document.getElementById('totalVehicles').textContent = vehicles.length;
+
+            // Critical vehicles
+            const criticalCount = vehicles.filter(v => v.status === 'CRITICAL').length;
+            document.getElementById('criticalVehicles').textContent = criticalCount;
+
+            // Average battery
+            const avgBattery = vehicles.length > 0 
+                ? vehicles.reduce((sum, v) => sum + v.battery, 0) / vehicles.length 
+                : 0;
+            document.getElementById('avgBattery').textContent = avgBattery.toFixed(1) + '%';
+
+            // Grid utilization
+            const totalAllocated = vehicles.reduce((sum, v) => sum + v.powerAllocated, 0);
+            const utilization = (totalAllocated / gridCapacity) * 100;
+            document.getElementById('gridUtilization').textContent = utilization.toFixed(1) + '%';
+
+            // Update utilization bar
+            const utilBar = document.getElementById('utilBar');
+            utilBar.style.width = Math.min(100, utilization) + '%';
+            utilBar.textContent = utilization.toFixed(1) + '%';
+            
+            // Update bar color
+            utilBar.className = 'util-bar';
+            if (utilization < 70) {
+                utilBar.classList.add('green');
+            } else if (utilization < 90) {
+                utilBar.classList.add('yellow');
+            } else {
+                utilBar.classList.add('red');
+            }
+        }
+
+        // ============================================
+        // CONTROL HANDLERS
+        // ============================================
+        function setSpeed(speed) {
+            simulationSpeed = speed;
+            
+            // Update button states
+            document.getElementById('speed05').classList.remove('active');
+            document.getElementById('speed1').classList.remove('active');
+            document.getElementById('speed2').classList.remove('active');
+            
+            if (speed === 0.5) document.getElementById('speed05').classList.add('active');
+            if (speed === 1) document.getElementById('speed1').classList.add('active');
+            if (speed === 2) document.getElementById('speed2').classList.add('active');
+        }
+
+        function togglePause() {
+            isPaused = !isPaused;
+            const btn = document.getElementById('pauseBtn');
+            btn.textContent = isPaused ? '▶️ Resume' : '⏸️ Pause';
+        }
+
+        function demoMode() {
+            // Reset to challenging demo scenario
+            vehicles = [
+                { id: 1, name: "Scooter Alpha", type: "2W", battery: 12, powerAllocated: 0, status: "CRITICAL" },
+                { id: 2, name: "Bike Beta", type: "2W", battery: 8, powerAllocated: 0, status: "CRITICAL" },
+                { id: 3, name: "Auto Gamma", type: "3W", battery: 38, powerAllocated: 0, status: "MEDIUM" },
+                { id: 4, name: "Car Delta", type: "4W", battery: 72, powerAllocated: 0, status: "HEALTHY" },
+                { id: 5, name: "SUV Epsilon", type: "4W", battery: 55, powerAllocated: 0, status: "HEALTHY" }
+            ];
+            
+            gridCapacity = 80;  // Reduce grid to create scarcity
+            document.getElementById('gridCapacity').value = 80;
+            document.getElementById('gridValue').textContent = '80';
+            
+            timeData = [];
+            batteryData = {};
+            isPaused = false;
+            document.getElementById('pauseBtn').textContent = '⏸️ Pause';
+            
+            initializeChart();
+            allocatePower(); // Allocate initial power
+            updateDisplay();
+            
+            // Auto-pause after 30 seconds for demo
+            setTimeout(() => {
+                isPaused = true;
+                document.getElementById('pauseBtn').textContent = '▶️ Resume';
+            }, 30000);
+        }
+
+        // Grid capacity slider handler
+        document.getElementById('gridCapacity').addEventListener('input', (e) => {
+            gridCapacity = parseInt(e.target.value);
+            document.getElementById('gridValue').textContent = gridCapacity;
+            allocatePower();
+            updateDisplay();
+        });
+
+        // ============================================
+        // INITIALIZATION & MAIN LOOP
+        // ============================================
+        function init() {
+            initializeVehicles();
+            
+            // Allocate initial power
+            allocatePower();
+            updateDisplay();
+            
+            // Start simulation loop (runs every second, adjusted by speed)
+            setInterval(() => {
+                const steps = Math.floor(simulationSpeed);
+                const remainder = simulationSpeed - steps;
+                
+                for (let i = 0; i < steps; i++) {
+                    simulationStep();
+                }
+                
+                // Handle fractional speed (e.g., 0.5x)
+                if (Math.random() < remainder) {
+                    simulationStep();
+                }
+            }, 1000);
+        }
+
+        // Start the application
+        init();
+    </script>
+</body>
+</html>
